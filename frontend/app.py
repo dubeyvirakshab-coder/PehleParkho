@@ -1,6 +1,13 @@
 
 import streamlit as st
+import sys
+from pathlib import Path
 
+# Make the project root accessible
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from backend.services.text_analyzer import analyze_text
 # --------------------------------------------------
 # PAGE CONFIGURATION
 # --------------------------------------------------
@@ -287,20 +294,75 @@ if page == "🏠 Home":
 
     st.markdown("")
 
-    if st.button("🔍 Review My Content", use_container_width=True):
+if st.button("🔍 Review My Content", use_container_width=True):
 
-        if content_type == "Text" and not text_content.strip():
-            st.warning("Please enter some text before continuing.")
+    if content_type == "Text" and not text_content.strip():
 
-        elif content_type != "Text" and uploaded_file is None:
-            st.warning(f"Please upload a {content_type.lower()} first.")
+        st.warning("Please enter some text before continuing.")
+
+    elif content_type != "Text" and uploaded_file is None:
+
+        st.warning(f"Please upload a {content_type.lower()} first.")
+
+    elif content_type == "Text":
+
+        with st.spinner("Analyzing submitted text..."):
+
+            result = analyze_text(text_content)
+
+        if result["success"]:
+
+            st.success("Text analysis completed!")
+
+            st.subheader("Analysis Summary")
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.metric(
+                    "Statements identified",
+                    result["total_sentences"]
+                )
+
+            with col2:
+                st.metric(
+                    "Verification status",
+                    result["verification_status"]
+                )
+
+            st.info(result["message"])
+
+            st.subheader("Extracted Statements")
+
+            for claim in result["claims"]:
+
+                with st.expander(
+                    f"Claim {claim['claim_id']}: {claim['type']}"
+                ):
+
+                    st.write(claim["statement"])
+
+                    st.write("**Dates identified:**", 
+                             ", ".join(claim["dates"]) or "None")
+
+                    st.write("**Numbers identified:**",
+                             ", ".join(claim["numbers"]) or "None")
+
+            st.warning(
+                "These are extracted candidate claims, not verified facts. "
+                "Evidence retrieval has not been implemented yet."
+            )
 
         else:
-            st.info(
-                "Your content has been provided to the interface. "
-                "The verification engine is not connected yet. "
-                "No authenticity or factual verdict has been generated."
-            )
+
+            st.error(result["message"])
+
+    else:
+
+        st.info(
+            f"{content_type} upload received. "
+            "Its dedicated verification module is not implemented yet."
+        )
 
     st.markdown("---")
 
